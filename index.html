@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales App - Phone Preview</title>
+    <style>
+        /* --- GLOBAL STYLES --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: #e0e5ec; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+
+        /* --- PHONE FRAME --- */
+        .phone-frame { width: 375px; height: 812px; background-color: #1a1a1a; border-radius: 50px; padding: 15px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4), inset 0 0 10px rgba(255,255,255,0.1); position: relative; }
+        .phone-screen { width: 100%; height: 100%; background-color: #ffffff; border-radius: 38px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+
+        /* --- APP HEADER --- */
+        header { background-color: #0056b3; color: #ffffff; padding: 20px; text-align: center; z-index: 2; position: relative; }
+        header h1 { font-size: 1.4rem; margin-bottom: 4px; }
+        header p { font-size: 0.85rem; opacity: 0.9; }
+
+        .header-cart { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 1.6rem; cursor: pointer; transition: transform 0.2s; }
+        .header-cart:hover { transform: translateY(-50%) scale(1.1); }
+        .cart-badge { position: absolute; top: -8px; right: -12px; background-color: #ff4757; color: white; font-size: 0.7rem; font-weight: bold; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border: 2px solid #0056b3; }
+        .cart-badge.bump { animation: bump 0.3s ease-out; }
+        @keyframes bump { 0% { transform: scale(1); } 50% { transform: scale(1.4); } 100% { transform: scale(1); } }
+
+        /* --- APP BODY --- */
+        main { background-color: #ffffff; flex: 1; padding: 15px; overflow-y: auto; position: relative; }
+
+        /* Views */
+        .dashboard-view, .details-view, .cart-view, .payment-view { display: none; flex-direction: column; height: 100%; animation: slideIn 0.3s ease forwards; }
+        .dashboard-view.active, .details-view.active, .cart-view.active, .payment-view.active { display: flex; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        
+        .details-header { display: flex; align-items: center; margin-bottom: 15px; }
+        .back-btn { background: none; border: none; color: #0056b3; font-size: 1.5rem; cursor: pointer; padding: 5px 10px 5px 0; display: flex; align-items: center; font-weight: bold; }
+        .details-title { font-size: 1.2rem; font-weight: bold; color: #333; margin-left: 10px; }
+
+        /* Dashboard */
+        .cards-container { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .card { background-color: #f4f6f9; border-radius: 12px; padding: 20px 15px; text-align: center; border: 1px solid #eef1f5; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 8px 16px rgba(0, 86, 179, 0.15); }
+        .card-icon { font-size: 2rem; margin-bottom: 8px; }
+        .card-label { font-size: 0.85rem; color: #333333; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* --- PERFECTLY FRAMED TABS --- */
+        .tabs-container { 
+            display: flex; 
+            gap: 10px; 
+            overflow-x: auto; 
+            padding: 5px 0 15px 0; 
+            margin-bottom: 15px; 
+            scrollbar-width: none;
+        }
+        .tabs-container::-webkit-scrollbar { display: none; }
+        
+        .tab-btn { 
+            /* Generous padding ensures text never touches the border */
+            padding: 12px 22px; 
+            border-radius: 12px; /* Clean rounded rectangle */
+            border: 2px solid #94a3b8; /* Prominent, clear border */
+            background-color: #ffffff;
+            color: #0f172a; /* Dark text for high contrast */
+            font-size: 0.9rem; 
+            font-weight: 700; 
+            letter-spacing: 0.3px;
+            cursor: pointer; 
+            white-space: nowrap; 
+            transition: all 0.2s ease; 
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.2;
+            box-sizing: border-box;
+        }
+        
+        .tab-btn:hover { 
+            border-color: #0056b3; 
+            color: #0056b3;
+            background-color: #f0f7ff;
+        }
+        
+        .tab-btn.active { 
+            background-color: #0056b3; 
+            color: white; 
+            border-color: #0056b3;
+            box-shadow: 0 4px 12px rgba(0,86,179,0.3);
+            transform: translateY(-2px);
+        }
+
+        /* Product Cards */
+        .data-list { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding-bottom: 20px; }
+        .data-card { display: flex; align-items: center; background-color: #ffffff; border-radius: 16px; padding: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #f0f0f0; min-height: 110px; height: auto; }
+        .data-card-img { width: 85px; height: 85px; border-radius: 12px; object-fit: cover; margin-right: 15px; flex-shrink: 0; }
+        .data-card-info { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+        .data-card-name { font-weight: 700; font-size: 0.95rem; color: #222; margin-bottom: 4px; }
+        .data-card-desc { font-size: 0.75rem; color: #777; margin-bottom: 6px; line-height: 1.3; }
+        .data-card-price { font-weight: 800; font-size: 1rem; color: #0056b3; margin-bottom: 6px; }
+        .stock-badge { font-size: 0.65rem; padding: 3px 8px; border-radius: 12px; font-weight: bold; display: inline-block; margin-bottom: 4px; }
+        .stock-high { background-color: #d4edda; color: #155724; }
+        .stock-low { background-color: #f8d7da; color: #721c24; }
+        .stock-out { background-color: #e2e3e5; color: #383d41; }
+        .add-btn { background-color: #0056b3; color: white; border: none; padding: 8px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; cursor: pointer; transition: all 0.2s ease; }
+        .add-btn.added { background-color: #28a745; }
+        .add-btn:disabled { background-color: #ccc; color: #666; cursor: not-allowed; }
+
+        /* Cart View */
+        .cart-items-list { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; flex: 1; padding-bottom: 20px; }
+        .cart-empty { text-align: center; color: #888; margin-top: 50px; }
+        .cart-empty-icon { font-size: 3rem; margin-bottom: 10px; opacity: 0.5; }
+        .cart-item { display: flex; align-items: center; background-color: #f8f9fa; border-radius: 12px; padding: 10px; border: 1px solid #eef1f5; }
+        .cart-item-img { width: 60px; height: 60px; border-radius: 10px; object-fit: cover; margin-right: 12px; }
+        .cart-item-info { flex: 1; }
+        .cart-item-name { font-weight: 700; font-size: 0.9rem; color: #222; margin-bottom: 2px; }
+        .cart-item-price { font-size: 0.8rem; color: #0056b3; font-weight: bold; }
+        .cart-item-qty { font-size: 0.75rem; color: #666; background: #e9ecef; padding: 2px 8px; border-radius: 10px; margin-top: 4px; display: inline-block; }
+        .remove-btn { background: none; border: none; color: #dc3545; font-size: 1.2rem; cursor: pointer; padding: 5px; }
+        .cart-summary { background-color: #ffffff; border-top: 1px solid #eef1f5; padding-top: 15px; margin-top: auto; }
+        .cart-total-row { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: 800; color: #222; margin-bottom: 15px; }
+        .checkout-btn { width: 100%; background-color: #28a745; color: white; border: none; padding: 15px; border-radius: 12px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+        .checkout-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        /* --- PAYMENT VIEW --- */
+        .payment-content { display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding-bottom: 20px; }
+        .order-summary-box { background-color: #f8f9fa; border-radius: 12px; padding: 15px; margin-bottom: 20px; border: 1px solid #eef1f5; }
+        .summary-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.9rem; color: #555; }
+        .summary-row.total { font-weight: 800; font-size: 1.1rem; color: #222; border-top: 1px dashed #ccc; padding-top: 10px; margin-top: 10px; margin-bottom: 0; }
+        
+        .payment-methods-title { font-size: 0.9rem; font-weight: bold; color: #333; margin-bottom: 10px; }
+        
+        .payment-method { display: flex; align-items: center; padding: 12px; border: 2px solid #eef1f5; border-radius: 10px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; }
+        .payment-method.selected { border-color: #0056b3; background-color: #f0f7ff; }
+        .payment-method input[type="radio"] { margin-right: 12px; accent-color: #0056b3; transform: scale(1.2); }
+        .payment-method-icon { font-size: 1.5rem; margin-right: 10px; }
+        .payment-method-name { font-weight: 600; color: #333; }
+
+        /* Payment Details Inputs */
+        .payment-details { display: none; background-color: #f8f9fa; border-radius: 10px; padding: 15px; margin-bottom: 15px; border: 1px solid #eef1f5; animation: fadeIn 0.3s ease; }
+        .payment-details.active { display: block; }
+        
+        .pay-input { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 0.9rem; margin-bottom: 4px; outline: none; transition: border-color 0.2s; background-color: #ffffff; }
+        .pay-input:focus { border-color: #0056b3; box-shadow: 0 0 0 2px rgba(0, 86, 179, 0.1); }
+        .pay-input.valid { border-color: #28a745; }
+        .pay-input.invalid { border-color: #dc3545; }
+        .pay-input-row { display: flex; gap: 10px; }
+        .pay-input-row .pay-input { margin-bottom: 4px; }
+
+        /* Validation Error Messages */
+        .validation-msg { font-size: 0.7rem; color: #dc3545; margin-bottom: 10px; min-height: 16px; display: block; }
+        .validation-msg.success { color: #28a745; }
+
+        .pay-btn { width: 100%; background-color: #0056b3; color: white; border: none; padding: 16px; border-radius: 12px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-top: 10px; transition: background-color 0.2s; }
+        .pay-btn:hover:not(:disabled) { background-color: #004494; }
+        .pay-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        /* Success Screen */
+        .success-screen { display: none; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; animation: fadeIn 0.5s ease; }
+        .success-screen.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        .success-icon { font-size: 5rem; color: #28a745; margin-bottom: 20px; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        .success-title { font-size: 1.5rem; font-weight: 800; color: #222; margin-bottom: 10px; }
+        .success-desc { font-size: 0.9rem; color: #666; margin-bottom: 30px; }
+        .success-btn { background-color: #0056b3; color: white; border: none; padding: 12px 30px; border-radius: 25px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+
+        /* Footer */
+        footer { background-color: #0056b3; color: #ffffff; text-align: center; padding: 20px; font-size: 0.8rem; }
+        footer a { color: #ffffff; text-decoration: none; margin: 0 8px; opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <div class="phone-frame">
+        <div class="phone-screen">
+            <header>
+                <h1>📊 Sales App</h1>
+                <p>Business Performance</p>
+                <div class="header-cart" id="headerCart">🛒<span class="cart-badge" id="cartBadge">0</span></div>
+            </header>
+
+            <main>
+                <!-- Dashboard -->
+                <div class="dashboard-view active" id="dashboardView">
+                    <div class="cards-container">
+                        <div class="card" data-type="products"><div class="card-icon">📦</div><div class="card-label">Products</div></div>
+                        <div class="card" data-type="sales"><div class="card-icon">📈</div><div class="card-label">Sales/Day</div></div>
+                        <div class="card" data-type="capital"><div class="card-icon">💰</div><div class="card-label">Capital</div></div>
+                        <div class="card" data-type="profit"><div class="card-icon">💵</div><div class="card-label">Profit</div></div>
+                    </div>
+                </div>
+
+                <!-- Details View -->
+                <div class="details-view" id="detailsView">
+                    <div class="details-header">
+                        <button class="back-btn" id="backBtn">← Back</button>
+                        <div class="details-title" id="detailsTitle">Details</div>
+                    </div>
+                    <div class="tabs-container" id="tabsContainer" style="display: none;"></div>
+                    <div class="data-list" id="dataList"></div>
+                </div>
+
+                <!-- Cart View -->
+                <div class="cart-view" id="cartView">
+                    <div class="details-header">
+                        <button class="back-btn" id="cartBackBtn">← Back</button>
+                        <div class="details-title">Your Cart</div>
+                    </div>
+                    <div class="cart-items-list" id="cartItemsList"></div>
+                    <div class="cart-summary">
+                        <div class="cart-total-row"><span>Total:</span><span id="cartTotal">Le 0.00</span></div>
+                        <button class="checkout-btn" id="checkoutBtn" disabled>Proceed to Checkout</button>
+                    </div>
+                </div>
+
+                <!-- Payment View -->
+                <div class="payment-view" id="paymentView">
+                    <div class="details-header">
+                        <button class="back-btn" id="paymentBackBtn">← Back</button>
+                        <div class="details-title">Final Payment</div>
+                    </div>
+                    
+                    <div class="payment-content" id="paymentContent">
+                        <div class="order-summary-box">
+                            <div class="summary-row"><span>Subtotal</span><span id="paySubtotal">Le 0.00</span></div>
+                            <div class="summary-row"><span>Tax (8%)</span><span id="payTax">Le 0.00</span></div>
+                            <div class="summary-row"><span>Shipping</span><span id="payShipping">Le 0.00</span></div>
+                            <div class="summary-row total"><span>Grand Total</span><span id="payTotal">Le 0.00</span></div>
+                        </div>
+
+                        <div class="payment-methods-title">Select Payment Method</div>
+                        
+                        <!-- Credit Card -->
+                        <label class="payment-method selected" onclick="selectPayment('card')">
+                            <input type="radio" name="payment" value="card" checked>
+                            <span class="payment-method-icon">💳</span>
+                            <span class="payment-method-name">Credit / Debit Card</span>
+                        </label>
+                        <div id="card-details" class="payment-details active">
+                            <input type="text" id="cardNumber" placeholder="Card Number (16 digits)" class="pay-input" maxlength="16" oninput="validateCardNumber(this)">
+                            <span class="validation-msg" id="cardNumberMsg"></span>
+                            <div class="pay-input-row">
+                                <input type="text" id="cardExpiry" placeholder="MM/YY" class="pay-input" maxlength="5">
+                                <input type="text" id="cardCVV" placeholder="CVV (3 digits)" class="pay-input" maxlength="3" oninput="validateCVV(this)">
+                            </div>
+                            <span class="validation-msg" id="cardCVVMsg"></span>
+                            <input type="text" id="cardName" placeholder="Cardholder Name" class="pay-input">
+                        </div>
+
+                        <!-- Orange Money -->
+                        <label class="payment-method" onclick="selectPayment('orange')">
+                            <input type="radio" name="payment" value="orange">
+                            <span class="payment-method-icon">🟠</span>
+                            <span class="payment-method-name">Orange Money</span>
+                        </label>
+                        <div id="orange-details" class="payment-details">
+                            <input type="tel" id="orangeNumber" placeholder="Phone Number (9 digits, starts with 0)" class="pay-input" maxlength="9" oninput="validateOrangeNumber(this)">
+                            <span class="validation-msg" id="orangeNumberMsg"></span>
+                            <input type="password" id="orangePin" placeholder="Orange Money PIN (4 digits)" class="pay-input" maxlength="4" oninput="validateOrangePin(this)">
+                            <span class="validation-msg" id="orangePinMsg"></span>
+                        </div>
+
+                        <!-- Afri Money -->
+                        <label class="payment-method" onclick="selectPayment('afri')">
+                            <input type="radio" name="payment" value="afri">
+                            <span class="payment-method-icon">🌍</span>
+                            <span class="payment-method-name">Afri Money</span>
+                        </label>
+                        <div id="afri-details" class="payment-details">
+                            <input type="tel" id="afriNumber" placeholder="Mobile Number (9 digits, starts with 0)" class="pay-input" maxlength="9" oninput="validateAfriNumber(this)">
+                            <span class="validation-msg" id="afriNumberMsg"></span>
+                            <input type="password" id="afriPin" placeholder="Afri Money PIN (4 digits)" class="pay-input" maxlength="4" oninput="validateAfriPin(this)">
+                            <span class="validation-msg" id="afriPinMsg"></span>
+                        </div>
+
+                        <!-- Q Money -->
+                        <label class="payment-method" onclick="selectPayment('qmoney')">
+                            <input type="radio" name="payment" value="qmoney">
+                            <span class="payment-method-icon">💲</span>
+                            <span class="payment-method-name">Q Money</span>
+                        </label>
+                        <div id="qmoney-details" class="payment-details">
+                            <input type="tel" id="qmoneyNumber" placeholder="Phone Number (9 digits, starts with 0)" class="pay-input" maxlength="9" oninput="validateQmoneyNumber(this)">
+                            <span class="validation-msg" id="qmoneyNumberMsg"></span>
+                            <input type="password" id="qmoneyPin" placeholder="Q Money PIN (4 digits)" class="pay-input" maxlength="4" oninput="validateQmoneyPin(this)">
+                            <span class="validation-msg" id="qmoneyPinMsg"></span>
+                        </div>
+
+                        <button class="pay-btn" id="payNowBtn" onclick="processPayment()">Pay Now</button>
+                    </div>
+
+                    <!-- Success Screen -->
+                    <div class="success-screen" id="successScreen">
+                        <div class="success-icon">✅</div>
+                        <div class="success-title">Payment Successful!</div>
+                        <div class="success-desc">Your order has been confirmed and is being processed.</div>
+                        <button class="success-btn" onclick="returnToDashboard()">Back to Dashboard</button>
+                    </div>
+                </div>
+            </main>
+
+            <footer>
+                <p>&copy; 2026 Sales App Inc.</p>
+                <p><a href="#">Privacy</a> | <a href="#">Terms</a> | <a href="#">Support</a></p>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const appData = {
+            products: {
+                title: "📦 Products",
+                categories: ["All", "Audio", "Electronics", "Accessories"],
+                items: [
+                    { name: "Wireless Earbuds", category: "Audio", price: "Le 49.99", desc: "Noise cancelling, 24h battery", stock: 45, img: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=150&h=150&fit=crop" },
+                    { name: "Studio Headphones", category: "Audio", price: "Le 249.00", desc: "Over-ear, Hi-Res Audio", stock: 22, img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=150&h=150&fit=crop" },
+                    { name: "Bluetooth Speaker", category: "Audio", price: "Le 89.50", desc: "Waterproof, 360° sound", stock: 15, img: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=150&h=150&fit=crop" },
+                    { name: "Gaming Headset", category: "Audio", price: "Le 129.99", desc: "7.1 Surround, RGB mic", stock: 8, img: "https://images.unsplash.com/photo-1599669454699-248893623440?w=150&h=150&fit=crop" },
+                    { name: "Portable DAC", category: "Audio", price: "Le 199.00", desc: "Audiophile grade, USB-C", stock: 34, img: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=150&h=150&fit=crop" },
+                    { name: "Smart Watch Pro", category: "Electronics", price: "Le 199.00", desc: "Fitness tracking, GPS", stock: 12, img: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150&h=150&fit=crop" },
+                    { name: "Mech Keyboard", category: "Electronics", price: "Le 120.00", desc: "RGB backlit, mechanical", stock: 8, img: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=150&h=150&fit=crop" },
+                    { name: "4K Action Camera", category: "Electronics", price: "Le 299.00", desc: "Waterproof, image stabilization", stock: 18, img: "https://images.unsplash.com/photo-1564466809058-bf4114d55352?w=150&h=150&fit=crop" },
+                    { name: "Smart Home Hub", category: "Electronics", price: "Le 149.99", desc: "Voice control, Zigbee", stock: 42, img: "https://images.unsplash.com/photo-1558089687-f282ffcbc126?w=150&h=150&fit=crop" },
+                    { name: "10-inch Tablet", category: "Electronics", price: "Le 349.00", desc: "128GB, Retina display", stock: 5, img: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=150&h=150&fit=crop" },
+                    { name: "Laptop Stand", category: "Accessories", price: "Le 29.50", desc: "Aluminum, adjustable height", stock: 88, img: "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=150&h=150&fit=crop" },
+                    { name: "USB-C Hub", category: "Accessories", price: "Le 35.00", desc: "7-in-1, 4K HDMI output", stock: 120, img: "https://images.unsplash.com/photo-1625842268584-8f3296236761?w=150&h=150&fit=crop" },
+                    { name: "Premium Phone Case", category: "Accessories", price: "Le 24.99", desc: "Shockproof, MagSafe", stock: 250, img: "https://images.unsplash.com/photo-1601593346740-925612772716?w=150&h=150&fit=crop" },
+                    { name: "Ergonomic Mousepad", category: "Accessories", price: "Le 19.99", desc: "Memory foam, wrist support", stock: 75, img: "https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=150&h=150&fit=crop" },
+                    { name: "Screen Protector", category: "Accessories", price: "Le 12.50", desc: "Tempered glass, 9H hardness", stock: 300, img: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?w=150&h=150&fit=crop" }
+                ]
+            },
+            sales: { title: "📈 Sales Per Day", items: [ { name: "Monday", desc: "42 Orders processed", value: "Le 1,240", img: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=150&h=150&fit=crop" }, { name: "Tuesday", desc: "38 Orders processed", value: "Le 980", img: "https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?w=150&h=150&fit=crop" }, { name: "Wednesday", desc: "55 Orders processed", value: "Le 1,560", img: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=150&h=150&fit=crop" }, { name: "Thursday", desc: "49 Orders processed", value: "Le 1,320", img: "https://images.unsplash.com/photo-1556742111-a301076d9d18?w=150&h=150&fit=crop" }, { name: "Friday", desc: "61 Orders processed", value: "Le 1,890", img: "https://images.unsplash.com/photo-1556742393-d75f468bfcb0?w=150&h=150&fit=crop" } ] },
+            capital: { title: "💰 Capital Allocation", items: [ { name: "Inventory", desc: "40% of total funds", value: "Le 6,000", img: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=150&h=150&fit=crop" }, { name: "Marketing", desc: "25% of total funds", value: "Le 3,750", img: "https://images.unsplash.com/photo-1557838923-2985c318be48?w=150&h=150&fit=crop" }, { name: "Operations", desc: "20% of total funds", value: "Le 3,000", img: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=150&h=150&fit=crop" }, { name: "Reserve Fund", desc: "15% of total funds", value: "Le 2,250", img: "https://images.unsplash.com/photo-1579621970795-87facc2f976d?w=150&h=150&fit=crop" } ] },
+            profit: { title: "💵 Profit Breakdown", items: [ { name: "Gross Revenue", desc: "Total sales income", value: "Le 12,450", img: "https://images.unsplash.com/photo-1580519542036-ed47f3e42214?w=150&h=150&fit=crop" }, { name: "Cost of Goods", desc: "Manufacturing expenses", value: "-Le 4,200", img: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=150&h=150&fit=crop" }, { name: "Operating Costs", desc: "Rent & Salaries", value: "-Le 2,800", img: "https://images.unsplash.com/photo-1554224154-22dec7ec8818?w=150&h=150&fit=crop" }, { name: "Net Profit", desc: "Final earnings", value: "Le 5,450", img: "https://images.unsplash.com/photo-1579621970588-a35d0e7ab9b6?w=150&h=150&fit=crop" } ] }
+        };
+
+        // --- DOM ELEMENTS ---
+        const views = { dashboard: document.getElementById('dashboardView'), details: document.getElementById('detailsView'), cart: document.getElementById('cartView'), payment: document.getElementById('paymentView') };
+        const detailsTitle = document.getElementById('detailsTitle');
+        const dataList = document.getElementById('dataList');
+        const tabsContainer = document.getElementById('tabsContainer');
+        const cartBadge = document.getElementById('cartBadge');
+        const cartItemsList = document.getElementById('cartItemsList');
+        const cartTotalEl = document.getElementById('cartTotal');
+        const checkoutBtn = document.getElementById('checkoutBtn');
+        const payNowBtn = document.getElementById('payNowBtn');
+        const paymentContent = document.getElementById('paymentContent');
+        const successScreen = document.getElementById('successScreen');
+
+        let currentCategory = "All";
+        let cart = [];
+
+        // --- NAVIGATION ---
+        function showView(viewName) { Object.values(views).forEach(v => v.classList.remove('active')); views[viewName].classList.add('active'); }
+
+        // --- RENDER FUNCTIONS ---
+        function renderTabs(categories) {
+            tabsContainer.innerHTML = '';
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.className = `tab-btn ${cat === currentCategory ? 'active' : ''}`;
+                btn.setAttribute('data-cat', cat);
+                btn.textContent = cat;
+                btn.onclick = () => { currentCategory = cat; renderTabs(categories); renderDataList(appData.products.items, true); };
+                tabsContainer.appendChild(btn);
+            });
+        }
+
+        function updateCartBadge() {
+            const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+            cartBadge.textContent = totalQty;
+            cartBadge.classList.remove('bump'); void cartBadge.offsetWidth; cartBadge.classList.add('bump');
+            checkoutBtn.disabled = totalQty === 0;
+        }
+
+        function renderDataList(items, isProducts = false) {
+            dataList.innerHTML = '';
+            let filteredItems = isProducts ? (currentCategory === "All" ? items : items.filter(i => i.category === currentCategory)) : items;
+            filteredItems.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'data-card';
+                let rightContent = '';
+                if (isProducts) {
+                    const stockClass = item.stock === 0 ? 'stock-out' : (item.stock < 20 ? 'stock-low' : 'stock-high');
+                    const stockText = item.stock === 0 ? 'Out of Stock' : (item.stock < 20 ? `Low: ${item.stock}` : `In: ${item.stock}`);
+                    rightContent = `<div style="display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; height: 100%; padding: 5px 0;"><div class="data-card-price">${item.price}</div><div class="stock-badge ${stockClass}">${stockText}</div><button class="add-btn" ${item.stock === 0 ? 'disabled' : ''} onclick="addToCart(this, '${item.name}')">${item.stock === 0 ? 'Out' : '🛒 Add'}</button></div>`;
+                } else { rightContent = `<div style="font-weight: 800; font-size: 1.1rem; color: #0056b3;">${item.value}</div>`; }
+                card.innerHTML = `<img src="${item.img}" alt="${item.name}" class="data-card-img"><div class="data-card-info"><div class="data-card-name">${item.name}</div><div class="data-card-desc">${item.desc}</div></div>${rightContent}`;
+                dataList.appendChild(card);
+            });
+        }
+
+        function renderCart() {
+            cartItemsList.innerHTML = '';
+            if (cart.length === 0) { cartItemsList.innerHTML = `<div class="cart-empty"><div class="cart-empty-icon">🛒</div><p>Your cart is empty.</p></div>`; cartTotalEl.textContent = 'Le 0.00'; return; }
+            let total = 0;
+            cart.forEach((item, index) => {
+                total += item.priceNum * item.qty;
+                const el = document.createElement('div'); el.className = 'cart-item';
+                el.innerHTML = `<img src="${item.img}" class="cart-item-img"><div class="cart-item-info"><div class="cart-item-name">${item.name}</div><div class="cart-item-price">${item.price}</div><div class="cart-item-qty">Qty: ${item.qty}</div></div><button class="remove-btn" onclick="removeFromCart(${index})">🗑️</button>`;
+                cartItemsList.appendChild(el);
+            });
+            cartTotalEl.textContent = `Le ${total.toFixed(2)}`;
+        }
+
+        function renderPaymentSummary() {
+            let subtotal = cart.reduce((sum, item) => sum + (item.priceNum * item.qty), 0);
+            let tax = subtotal * 0.08;
+            let shipping = subtotal > 100 ? 0 : 9.99;
+            let total = subtotal + tax + shipping;
+            document.getElementById('paySubtotal').textContent = `Le ${subtotal.toFixed(2)}`;
+            document.getElementById('payTax').textContent = `Le ${tax.toFixed(2)}`;
+            document.getElementById('payShipping').textContent = shipping === 0 ? 'FREE' : `Le ${shipping.toFixed(2)}`;
+            document.getElementById('payTotal').textContent = `Le ${total.toFixed(2)}`;
+            payNowBtn.textContent = `Pay Now - Le ${total.toFixed(2)}`;
+        }
+
+        // --- VALIDATION FUNCTIONS ---
+        function allowNumbersOnly(input) { input.value = input.value.replace(/\D/g, ''); }
+
+        function setValidation(input, msgElement, isValid, message) {
+            input.classList.remove('valid', 'invalid');
+            msgElement.classList.remove('success');
+            if (input.value.length === 0) { msgElement.textContent = ''; return false; }
+            if (isValid) {
+                input.classList.add('valid');
+                msgElement.textContent = message || '✓ Valid';
+                msgElement.classList.add('success');
+                return true;
+            } else {
+                input.classList.add('invalid');
+                msgElement.textContent = message || '✗ Invalid';
+                return false;
+            }
+        }
+
+        window.validateCardNumber = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('cardNumberMsg');
+            const isValid = /^\d{16}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && input.value.length < 16) message = `${16 - input.value.length} more digits required`;
+            else if (input.value.length > 16) message = '✗ Maximum 16 digits allowed';
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid card number' : ''));
+        };
+
+        window.validateCVV = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('cardCVVMsg');
+            const isValid = /^\d{3}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && input.value.length < 3) message = `✗ ${3 - input.value.length} more digits required`;
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid CVV' : ''));
+        };
+
+        window.validateOrangeNumber = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('orangeNumberMsg');
+            const isValid = /^0\d{8}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && !input.value.startsWith('0')) message = ' Must start with 0';
+            else if (input.value.length > 0 && input.value.length < 9) message = `${9 - input.value.length} more digits required`;
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid number' : ''));
+        };
+
+        window.validateOrangePin = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('orangePinMsg');
+            const isValid = /^\d{4}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && input.value.length < 4) message = `✗ ${4 - input.value.length} more digits required`;
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid PIN' : ''));
+        };
+
+        window.validateAfriNumber = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('afriNumberMsg');
+            const isValid = /^0\d{8}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && !input.value.startsWith('0')) message = ' Must start with 0';
+            else if (input.value.length > 0 && input.value.length < 9) message = `✗ ${9 - input.value.length} more digits required`;
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid number' : ''));
+        };
+
+        window.validateAfriPin = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('afriPinMsg');
+            const isValid = /^\d{4}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && input.value.length < 4) message = `✗ ${4 - input.value.length} more digits required`;
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid PIN' : ''));
+        };
+
+        window.validateQmoneyNumber = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('qmoneyNumberMsg');
+            const isValid = /^0\d{8}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && !input.value.startsWith('0')) message = '✗ Must start with 0';
+            else if (input.value.length > 0 && input.value.length < 9) message = ` ${9 - input.value.length} more digits required`;
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid number' : ''));
+        };
+
+        window.validateQmoneyPin = function(input) {
+            allowNumbersOnly(input);
+            const msg = document.getElementById('qmoneyPinMsg');
+            const isValid = /^\d{4}$/.test(input.value);
+            let message = '';
+            if (input.value.length > 0 && input.value.length < 4) message = `✗ ${4 - input.value.length} more digits required`;
+            setValidation(input, msg, isValid, message || (isValid ? '✓ Valid PIN' : ''));
+        };
+
+        function validateCurrentPaymentMethod() {
+            const selectedMethod = document.querySelector('input[name="payment"]:checked').value;
+            switch(selectedMethod) {
+                case 'card': return /^\d{16}$/.test(document.getElementById('cardNumber').value) && /^\d{3}$/.test(document.getElementById('cardCVV').value);
+                case 'orange': return /^0\d{8}$/.test(document.getElementById('orangeNumber').value) && /^\d{4}$/.test(document.getElementById('orangePin').value);
+                case 'afri': return /^0\d{8}$/.test(document.getElementById('afriNumber').value) && /^\d{4}$/.test(document.getElementById('afriPin').value);
+                case 'qmoney': return /^0\d{8}$/.test(document.getElementById('qmoneyNumber').value) && /^\d{4}$/.test(document.getElementById('qmoneyPin').value);
+                default: return false;
+            }
+        }
+
+        // --- ACTIONS ---
+        window.addToCart = function(btn, itemName) {
+            if (btn.disabled) return;
+            const product = appData.products.items.find(p => p.name === itemName);
+            const existing = cart.find(c => c.name === itemName);
+            if (existing) existing.qty++;
+            else cart.push({ name: product.name, price: product.price, priceNum: parseFloat(product.price.replace('Le ', '')), img: product.img, qty: 1 });
+            product.stock--; updateCartBadge();
+            btn.innerHTML = '✓ Added'; btn.classList.add('added'); btn.disabled = true;
+            setTimeout(() => renderDataList(appData.products.items, true), 800);
+        };
+
+        window.removeFromCart = function(index) {
+            const removed = cart[index];
+            const product = appData.products.items.find(p => p.name === removed.name);
+            if (product) product.stock += removed.qty;
+            cart.splice(index, 1); updateCartBadge(); renderCart();
+            if (views.details.classList.contains('active')) renderDataList(appData.products.items, true);
+        };
+
+        window.selectPayment = function(method) {
+            document.querySelectorAll('.payment-method').forEach(el => el.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+            event.currentTarget.querySelector('input').checked = true;
+            document.querySelectorAll('.payment-details').forEach(el => el.classList.remove('active'));
+            document.getElementById(`${method}-details`).classList.add('active');
+            document.querySelectorAll('.pay-input').forEach(input => input.classList.remove('valid', 'invalid'));
+            document.querySelectorAll('.validation-msg').forEach(msg => { msg.textContent = ''; msg.classList.remove('success'); });
+        };
+
+        window.processPayment = function() {
+            if (!validateCurrentPaymentMethod()) {
+                payNowBtn.style.animation = 'shake 0.5s';
+                setTimeout(() => { payNowBtn.style.animation = ''; }, 500);
+                alert('Please fill in all required fields correctly before proceeding.');
+                return;
+            }
+            payNowBtn.disabled = true; payNowBtn.textContent = 'Processing...';
+            setTimeout(() => {
+                paymentContent.style.display = 'none'; successScreen.classList.add('active');
+                cart = []; updateCartBadge();
+                document.querySelectorAll('.pay-input').forEach(input => { input.classList.remove('valid', 'invalid'); input.value = ''; });
+                document.querySelectorAll('.validation-msg').forEach(msg => { msg.textContent = ''; msg.classList.remove('success'); });
+            }, 1500);
+        };
+
+        window.returnToDashboard = function() {
+            successScreen.classList.remove('active'); paymentContent.style.display = 'flex';
+            payNowBtn.disabled = false; showView('dashboard'); renderDataList(appData.products.items, true);
+        };
+
+        // --- EVENT LISTENERS ---
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                const type = card.getAttribute('data-type'); const data = appData[type];
+                detailsTitle.textContent = data.title;
+                if (type === 'products') { tabsContainer.style.display = 'flex'; currentCategory = "All"; renderTabs(data.categories); renderDataList(data.items, true); } 
+                else { tabsContainer.style.display = 'none'; renderDataList(data.items, false); }
+                showView('details');
+            });
+        });
+
+        document.getElementById('headerCart').onclick = () => { renderCart(); showView('cart'); };
+        document.getElementById('backBtn').onclick = () => showView('dashboard');
+        document.getElementById('cartBackBtn').onclick = () => showView('dashboard');
+        document.getElementById('paymentBackBtn').onclick = () => showView('cart');
+        document.getElementById('checkoutBtn').onclick = () => { renderPaymentSummary(); showView('payment'); };
+
+        const style = document.createElement('style');
+        style.textContent = `@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }`;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
